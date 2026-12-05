@@ -2,7 +2,9 @@
 
 Aplicação web full-stack desenvolvida para escritórios de advocacia acompanharem e compartilharem o andamento de processos judiciais do Rio de Janeiro (**TJRJ**, **TRT1** e **TRF2**) com seus clientes de forma clara, responsiva e acessível.
 
-O sistema integra a **API Pública do DataJud (CNJ)** para sincronização automática das movimentações oficiais do tribunal e oferece um painel administrativo para que a equipe jurídica publique notas explicativas em linguagem simples ("tradução do juridiquês").
+O sistema integra a **API Pública do DataJud (CNJ)** para sincronização automática das movimentações oficiais do tribunal e oferece um painel administrativo para que a equipe jurídica publique notas explicativas em linguagem simples.
+
+Acessar: https://frontend-eta-pearl-42.vercel.app/
 
 ---
 
