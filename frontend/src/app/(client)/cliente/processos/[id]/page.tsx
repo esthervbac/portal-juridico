@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -9,13 +9,14 @@ import { Lawsuit, LawyerNote } from "@/types/portal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LawsuitTimeline } from "@/components/timeline/LawsuitTimeline";
 
-export default function ClientLawsuitDetailPage() {
+function ClientLawsuitDetailContent() {
   const { id } = useParams<{ id: string }>();
   const [lawsuit, setLawsuit] = useState<Lawsuit | null>(null);
   const [notes, setNotes] = useState<LawyerNote[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!id) return;
     apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
       `/client/lawsuits/${id}`,
     )
@@ -63,5 +64,17 @@ export default function ClientLawsuitDetailPage() {
 
       <LawsuitTimeline notes={notes} movements={lawsuit.movements || []} />
     </div>
+  );
+}
+
+export default function ClientLawsuitDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-slate-500">Carregando processo...</p>
+      }
+    >
+      <ClientLawsuitDetailContent />
+    </Suspense>
   );
 }
