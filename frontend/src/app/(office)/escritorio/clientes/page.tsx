@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { UserPlus } from "lucide-react";
+import { UserPlus, Trash2 } from "lucide-react";
 import { apiFetch } from "@/services/api";
 import { UserProfile } from "@/types/portal";
 
@@ -15,6 +15,7 @@ export default function OfficeClientsPage() {
     password: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState("");
 
   async function loadClients() {
@@ -23,14 +24,16 @@ export default function OfficeClientsPage() {
   }
 
   useEffect(() => {
-    let cancelled = false;
+    let active = true;
 
-    apiFetch<{ clients: UserProfile[] }>("/office/clients").then((res) => {
-      if (!cancelled) setClients(res.clients);
-    });
+    async function fetchClients() {
+      const res = await apiFetch<{ clients: UserProfile[] }>("/office/clients");
+      if (active) setClients(res.clients);
+    }
 
+    void fetchClients();
     return () => {
-      cancelled = true;
+      active = false;
     };
   }, []);
 
@@ -50,6 +53,28 @@ export default function OfficeClientsPage() {
       setFeedback(err instanceof Error ? err.message : "Erro ao cadastrar.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleDelete(client: UserProfile) {
+    const id = client._id || client.id;
+    const confirmed = window.confirm(
+      `Tem certeza que deseja excluir o cliente "${client.name}"? Todos os processos e notas vinculados a ele também serão removidos.`,
+    );
+    if (!confirmed) return;
+
+    setDeletingId(id);
+    setFeedback("");
+    try {
+      await apiFetch(`/office/clients/${id}`, { method: "DELETE" });
+      setClients((prev) => prev.filter((item) => (item._id || item.id) !== id));
+      setFeedback("Cliente excluído com sucesso.");
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : "Erro ao excluir cliente.",
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -122,16 +147,33 @@ export default function OfficeClientsPage() {
 
       {/* Lista de Clientes */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {clients.map((c) => (
-          <div
-            key={c._id || c.id}
-            className="bg-white border border-slate-200 rounded-xl p-4 space-y-1"
-          >
-            <p className="font-semibold text-slate-900">{c.name}</p>
-            <p className="text-xs text-slate-500">{c.email}</p>
-            <p className="text-xs text-slate-500 font-mono">CPF: {c.cpf}</p>
-          </div>
-        ))}
+        {clients.map((c) => {
+          const clientId = c._id || c.id;
+          return (
+            <div
+              key={clientId}
+              className="bg-white border border-slate-200 rounded-xl p-4 flex items-start justify-between gap-3"
+            >
+              <div className="space-y-1 min-w-0">
+                <p className="font-semibold text-slate-900 truncate">
+                  {c.name}
+                </p>
+                <p className="text-xs text-slate-500 truncate">{c.email}</p>
+                <p className="text-xs text-slate-500 font-mono">CPF: {c.cpf}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDelete(c)}
+                disabled={deletingId === clientId}
+                title="Excluir cliente"
+                aria-label={`Excluir cliente ${c.name}`}
+                className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 shrink-0"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
