@@ -129,7 +129,7 @@ npm install
 Crie o arquivo `.env.local` na pasta `frontend/`:
 
 ```env
-NEXT_API_URL=http://localhost:4000/api
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
 ```
 
 Inicie a aplicação Next.js:
