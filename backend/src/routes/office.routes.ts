@@ -55,11 +55,9 @@ router.post("/clients", async (req, res) => {
   try {
     const { name, email, cpf, phone, password } = req.body;
     if (!name || !email || !cpf || !password) {
-      res
-        .status(400)
-        .json({
-          message: "Nome, e-mail, CPF e senha inicial são obrigatórios.",
-        });
+      res.status(400).json({
+        message: "Nome, e-mail, CPF e senha inicial são obrigatórios.",
+      });
       return;
     }
 
@@ -225,6 +223,53 @@ router.post("/lawsuits/:id/sync", async (req, res) => {
     res.json({ lawsuit });
   } catch {
     res.status(500).json({ message: "Erro ao sincronizar com o DataJud." });
+  }
+});
+
+// Excluir Processo e suas notas vinculadas
+router.delete("/lawsuits/:id", async (req, res) => {
+  try {
+    const lawsuit = await Lawsuit.findById(req.params.id);
+    if (!lawsuit) {
+      res.status(404).json({ message: "Processo não encontrado." });
+      return;
+    }
+
+    await LawyerNote.deleteMany({ lawsuitId: lawsuit._id });
+    await lawsuit.deleteOne();
+
+    res.json({ message: "Processo excluído com sucesso." });
+  } catch {
+    res.status(500).json({ message: "Erro ao excluir processo." });
+  }
+});
+
+// Excluir Cliente (e em cascata seus processos e notas)
+router.delete("/clients/:id", async (req, res) => {
+  try {
+    const client = await User.findOne({ _id: req.params.id, role: "CLIENT" });
+    if (!client) {
+      res.status(404).json({ message: "Cliente não encontrado." });
+      return;
+    }
+
+    const clientLawsuits = await Lawsuit.find({ clientId: client._id }).select(
+      "_id",
+    );
+    const lawsuitIds = clientLawsuits.map((l) => l._id);
+
+    if (lawsuitIds.length > 0) {
+      await LawyerNote.deleteMany({ lawsuitId: { $in: lawsuitIds } });
+      await Lawsuit.deleteMany({ clientId: client._id });
+    }
+
+    await client.deleteOne();
+
+    res.json({
+      message: "Cliente e processos vinculados excluídos com sucesso.",
+    });
+  } catch {
+    res.status(500).json({ message: "Erro ao excluir cliente." });
   }
 });
 

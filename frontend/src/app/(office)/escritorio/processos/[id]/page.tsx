@@ -1,9 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useState, useCallback } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, RefreshCw, Send } from "lucide-react";
+import { ArrowLeft, RefreshCw, Send, Trash2 } from "lucide-react";
 import { apiFetch } from "@/services/api";
 import { Lawsuit, LawyerNote } from "@/types/portal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -11,47 +11,66 @@ import { LawsuitTimeline } from "@/components/timeline/LawsuitTimeline";
 
 function OfficeLawsuitDetailContent() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [lawsuit, setLawsuit] = useState<Lawsuit | null>(null);
   const [notes, setNotes] = useState<LawyerNote[]>([]);
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [syncing, setSyncing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
-    if (!id) return null;
-    return apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
+    if (!id) return;
+    const res = await apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
       `/office/lawsuits/${id}`,
     );
+    setLawsuit(res.lawsuit);
+    setNotes(res.notes);
   }, [id]);
 
   useEffect(() => {
     let cancelled = false;
 
-    loadData().then((res) => {
-      if (!res || cancelled) return;
+    async function fetchData() {
+      if (!id) return;
+      const res = await apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
+        `/office/lawsuits/${id}`,
+      );
+      if (cancelled) return;
       setLawsuit(res.lawsuit);
       setNotes(res.notes);
-    });
+    }
 
+    void fetchData();
     return () => {
       cancelled = true;
     };
-  }, [loadData]);
-
-  async function refreshData() {
-    const res = await loadData();
-    if (!res) return;
-    setLawsuit(res.lawsuit);
-    setNotes(res.notes);
-  }
+  }, [id]);
 
   async function handleSync() {
     setSyncing(true);
     try {
       await apiFetch(`/office/lawsuits/${id}/sync`, { method: "POST" });
-      await refreshData();
+      await loadData();
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function handleDeleteLawsuit() {
+    if (!lawsuit) return;
+    const confirmed = window.confirm(
+      `Tem certeza que deseja excluir o processo "${lawsuit.title}"? Todas as notas vinculadas também serão removidas.`,
+    );
+    if (!confirmed) return;
+
+    setDeleting(true);
+    try {
+      await apiFetch(`/office/lawsuits/${id}`, { method: "DELETE" });
+      router.push("/escritorio/processos");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Erro ao excluir processo.");
+      setDeleting(false);
     }
   }
 
@@ -63,7 +82,7 @@ function OfficeLawsuitDetailContent() {
     });
     setNoteTitle("");
     setNoteContent("");
-    await refreshData();
+    await loadData();
   }
 
   if (!lawsuit)
@@ -96,14 +115,25 @@ function OfficeLawsuitDetailContent() {
           </p>
         </div>
 
-        <button
-          onClick={handleSync}
-          disabled={syncing}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium rounded-lg cursor-pointer"
-        >
-          <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Sincronizando..." : "Atualizar DataJud"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleSync}
+            disabled={syncing || deleting}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${syncing ? "animate-spin" : ""}`} />
+            {syncing ? "Sincronizando..." : "Atualizar DataJud"}
+          </button>
+
+          <button
+            onClick={handleDeleteLawsuit}
+            disabled={deleting || syncing}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-medium rounded-lg cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+            {deleting ? "Excluindo..." : "Excluir Processo"}
+          </button>
+        </div>
       </div>
 
       {/* Formulário para Nova Nota Explicativa */}
