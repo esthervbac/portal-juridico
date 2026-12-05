@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, RefreshCw, Send } from "lucide-react";
@@ -9,7 +9,7 @@ import { Lawsuit, LawyerNote } from "@/types/portal";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { LawsuitTimeline } from "@/components/timeline/LawsuitTimeline";
 
-export default function OfficeLawsuitDetailPage() {
+function OfficeLawsuitDetailContent() {
   const { id } = useParams<{ id: string }>();
   const [lawsuit, setLawsuit] = useState<Lawsuit | null>(null);
   const [notes, setNotes] = useState<LawyerNote[]>([]);
@@ -18,35 +18,38 @@ export default function OfficeLawsuitDetailPage() {
   const [syncing, setSyncing] = useState(false);
 
   const loadData = useCallback(async () => {
-    const res = await apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
+    if (!id) return null;
+    return apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
       `/office/lawsuits/${id}`,
     );
-    setLawsuit(res.lawsuit);
-    setNotes(res.notes);
   }, [id]);
 
   useEffect(() => {
-    let active = true;
+    let cancelled = false;
 
-    apiFetch<{ lawsuit: Lawsuit; notes: LawyerNote[] }>(
-      `/office/lawsuits/${id}`,
-    ).then((res) => {
-      if (active) {
-        setLawsuit(res.lawsuit);
-        setNotes(res.notes);
-      }
+    loadData().then((res) => {
+      if (!res || cancelled) return;
+      setLawsuit(res.lawsuit);
+      setNotes(res.notes);
     });
 
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [id]);
+  }, [loadData]);
+
+  async function refreshData() {
+    const res = await loadData();
+    if (!res) return;
+    setLawsuit(res.lawsuit);
+    setNotes(res.notes);
+  }
 
   async function handleSync() {
     setSyncing(true);
     try {
       await apiFetch(`/office/lawsuits/${id}/sync`, { method: "POST" });
-      await loadData();
+      await refreshData();
     } finally {
       setSyncing(false);
     }
@@ -60,7 +63,7 @@ export default function OfficeLawsuitDetailPage() {
     });
     setNoteTitle("");
     setNoteContent("");
-    await loadData();
+    await refreshData();
   }
 
   if (!lawsuit)
@@ -137,5 +140,17 @@ export default function OfficeLawsuitDetailPage() {
 
       <LawsuitTimeline notes={notes} movements={lawsuit.movements || []} />
     </div>
+  );
+}
+
+export default function OfficeLawsuitDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <p className="text-sm text-slate-500">Carregando processo...</p>
+      }
+    >
+      <OfficeLawsuitDetailContent />
+    </Suspense>
   );
 }

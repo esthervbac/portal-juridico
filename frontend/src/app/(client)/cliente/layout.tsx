@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { PortalShell } from "@/components/layout/PortalShell";
 
 export default function ClientLayout({
@@ -5,5 +6,9 @@ export default function ClientLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <PortalShell role="CLIENT">{children}</PortalShell>;
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+      <PortalShell role="CLIENT">{children}</PortalShell>
+    </Suspense>
+  );
 }
